@@ -16,7 +16,7 @@ const save={stars:{},best:{},miss:{},course:4,sound:true,tilt:false,cpu:1};
 try{Object.assign(save,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
 function persist(){try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 const totalStars=()=>Object.values(save.stars).reduce((a,b)=>a+b,0);
-const need=no=>no<=10?0:(no-10)*2;
+const need=no=>no<=10?0:no<=18?no-10:8+(no-18)*2;
 
 /* ---- 音 ---- */
 let ac=null;
@@ -25,6 +25,7 @@ const sfx={ok(){tone(660,.1);tone(990,.16,'sine',.14,.08)},ng(){tone(170,.28,'sa
   win(){[523,659,784,1047].forEach((f,i)=>tone(f,.22,'triangle',.14,i*.12))},lose(){[392,330,262].forEach((f,i)=>tone(f,.26,'triangle',.11,i*.16))}};
 function say(t){if(!save.sound||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
 
+function sayAll(list){if(!save.sound||!window.speechSynthesis)return;try{speechSynthesis.cancel();list.forEach(o=>{const u=new SpeechSynthesisUtterance(o.t);u.lang='en-US';u.rate=.82;u.pitch=o.v?.65:1.2;speechSynthesis.speak(u)})}catch(e){}}
 /* ---- かたむき（ジャイロ） ---- */
 const tilt={x:0,y:0,on:false,b0:null,bound:false};
 function onOri(e){if(e.gamma==null||e.beta==null)return;tilt.on=true;if(tilt.b0==null)tilt.b0=e.beta;tilt.x=clamp(e.gamma/24,-1,1);tilt.y=clamp((e.beta-tilt.b0)/24,-1,1)}
@@ -108,7 +109,7 @@ function fit(){const vw=window.innerWidth,vh=window.innerHeight,cw=Math.min(vw,v
 window.addEventListener('resize',fit);
 function txt(q,s,x,y,size,col,align,bold){q.font=(bold===false?'':'bold ')+size+'px '+FONT;q.fillStyle=col||'#22263a';q.textAlign=align||'left';q.textBaseline='middle';q.fillText(s,x,y)}
 function wrap(q,s,x,y,maxW,lh,size,col,align,bold){q.font=(bold===false?'':'bold ')+size+'px '+FONT;const sp=s.indexOf(' ')>=0,parts=sp?s.split(' '):[...s],lines=[];let line='';parts.forEach(p=>{const t=line?(sp?line+' '+p:line+p):p;if(q.measureText(t).width>maxW&&line){lines.push(line);line=p}else line=t});lines.push(line);const y0=y-(lines.length-1)*lh/2;lines.forEach((l,i)=>txt(q,l,x,y0+i*lh,size,col,align,bold));return lines.length}
-const api={W,H,HUD,A,Q,D,sfx,say,txt,wrap,rand,clamp,shuffle,
+const api={W,H,HUD,A,Q,D,sfx,say,sayAll,txt,wrap,rand,clamp,shuffle,
   get mode(){return cur.mode},get time(){return cur.time},get el(){return cur.el},get score(){return cur.score},get cpu(){return save.cpu},get course(){return save.course},get soundOn(){return save.sound},
   add(n){cur.score=Math.max(0,cur.score+n)},
   float(x,y,t,c,size){x=clamp(x,Math.min(180,String(t).length*(size||18)*.5+6),Math.max(180,W-String(t).length*(size||18)*.5-6));cur.floats.push({x,y,t,c:c||'#fff',size:size||18,life:1.1})},
@@ -162,7 +163,7 @@ function showResult(c){
   let title,sub='',best=c.score,win=null;
   if(c.mode==='2p'){const s=res.scores||[c.scores[0],c.score];best=Math.max(s[0],s[1]);title=res.title||(s[0]===s[1]?'ひきわけ！':(s[0]>s[1]?'1P':'2P')+' の かち！');sub='1P '+s[0]+'　－　2P '+s[1];win=true}
   else if(c.mode==='cpu'||def.ownRival){win=res.win!=null?res.win:c.score>=c.rival;title=res.title||(win?'やったね！ かち！':'ざんねん… まけ');sub=res.sub||(c.rivalT?'きみ '+c.score+'　－　CPU '+c.rival:'スコア '+c.score)}
-  else{title='おつかれさま！';sub='スコア '+c.score}
+  else{title=res.title||'おつかれさま！';sub=res.sub||'スコア '+c.score}
   const stars=def.stars.filter(t=>best>=t).length,isBest=best>(save.best[def.id]||0);
   save.stars[def.id]=Math.max(save.stars[def.id]||0,stars);save.best[def.id]=Math.max(save.best[def.id]||0,best);persist();
   const after=D.roadmap.filter(r=>need(r.no)<=totalStars()).map(r=>r.no);newly=after.filter(n=>before.indexOf(n)<0);

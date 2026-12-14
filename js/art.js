@@ -103,4 +103,5 @@ A.drawBg=function(g,name){g.drawImage(A.bg(name),0,0,360,640)};
 const BIG={i_pizza:1,i_cook:1,i_burger:1};
 A.draw=function(g,name,x,y,size,rot){let c=cache[name];if(!c){const R=BIG[name]?3:2.4;c=document.createElement('canvas');c.width=c.height=Math.round(100*R);const q=c.getContext('2d');q.translate(50*R,50*R);q.scale(R,R);q.lineJoin=q.lineCap='round';I[name](q);cache[name]=c}g.save();g.translate(x,y);if(rot)g.rotate(rot);g.drawImage(c,-size/2,-size/2,size,size);g.restore()};
 A.has=n=>!!I[n];
+A.add=(n,f)=>{I[n]=q=>f(q,{rr,ell,rg,lg,gloss,shadow,I})};
 })();
