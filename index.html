@@ -11,9 +11,12 @@
 <body>
 <main id="app">
   <section id="hub">
+    <div class="sky" aria-hidden="true"><span class="rays"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span></div>
     <header class="top">
-      <h1>えいごクッキングパーティー</h1>
-      <p class="sub">あそんで めざせ 英検4級・3級</p>
+      <div class="bunting" aria-hidden="true"></div>
+      <h1 class="logo" id="logo" aria-label="えいごクッキングパーティー"></h1>
+      <p class="sub">あそんで めざせ！ 英検4級・3級</p>
+      <div id="deco" class="deco" aria-hidden="true"></div>
       <div class="bar">
         <div class="starbox" aria-label="あつめた星"><span class="st">★</span><b id="stars">0</b><small>/ 180</small></div>
         <div class="seg" role="group" aria-label="コース">
@@ -24,8 +27,8 @@
       </div>
       <p id="next" class="next"></p>
     </header>
-    <div id="grid" class="grid"></div>
-    <footer class="foot">星を あつめると あたらしい ゲームが ふえるよ（ぜんぶで 60）</footer>
+    <div id="grid" class="map"></div>
+    <footer class="foot">星を あつめて すごろくを すすめよう！（ぜんぶで 60ゲーム）</footer>
   </section>
   <section id="pre" hidden></section>
   <section id="play" hidden>

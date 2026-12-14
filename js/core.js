@@ -52,19 +52,34 @@ function renderHub(){
   const nx=D.roadmap.find(r=>need(r.no)>ts);
   $('next').textContent=nx?'つぎの ゲームまで あと ★'+(need(nx.no)-ts)+'こ':'ぜんぶの ゲームが ひらいたよ！';
   const grid=$('grid');grid.innerHTML='';
-  D.roadmap.forEach(r=>{
-    const def=EK.games[r.no],open=ts>=need(r.no),b=document.createElement('button');b.type='button';
-    b.className='tile '+(def&&open?'open':open?'soon':'lock')+(newly.indexOf(r.no)>=0?' new':'');
-    let stt;
-    if(def&&open){const s=save.stars[def.id]||0;stt='★'.repeat(s)+'☆'.repeat(3-s)}
-    else if(!open)stt='★'+need(r.no)+'こで ひらく';
-    else stt='じゅんび中';
-    b.innerHTML='<span class="no">'+r.no+'</span>'+(def?'<canvas width="192" height="192" aria-hidden="true"></canvas>':'<span class="ph" aria-hidden="true">?</span>')+'<span class="ti">'+esc(r.title)+'</span><span class="stt">'+stt+'</span>';
-    if(def){const g=b.querySelector('canvas').getContext('2d');g.scale(1.92,1.92);g.globalAlpha=open?1:.45;A.draw(g,def.art,50,50,100)}
-    if(def&&open)b.addEventListener('click',()=>{sfx.tap();showPre(def)});else b.disabled=true;
-    grid.appendChild(b);
-  });
+  const ZONES=[['スタートひろば','z1'],['キッチンどおり','z2'],['グルメアイランド','z3'],['バトルサーキット','z4'],['ぼうけんマウンテン','z5'],['えいけんキャッスル','z6']];
+  ZONES.forEach((z,zi)=>{
+    const sec=document.createElement('section');sec.className='zone '+z[1];
+    sec.innerHTML='<h2><span>'+(zi+1)+'</span>'+z[0]+'</h2>';
+    const rs=D.roadmap.slice(zi*10,zi*10+10);
+    for(let k=0;k<rs.length;k+=3){const row=document.createElement('div');row.className='rowm'+((k/3)%2?' rev':'');
+      rs.slice(k,k+3).forEach(r=>{
+        const def=EK.games[r.no],open=ts>=need(r.no),b=document.createElement('button');b.type='button';
+        b.className='sp cat-'+r.cat+' '+(def&&open?'open':open?'soon':'lock')+(newly.indexOf(r.no)>=0?' new':'');
+        b.style.setProperty('--d',(r.no%5)*-.4+'s');
+        let stt;
+        if(def&&open){const n=save.stars[def.id]||0;stt='<span class="on">'+'★'.repeat(n)+'</span><span class="off">'+'★'.repeat(3-n)+'</span>'}
+        else if(!open)stt='★'+need(r.no)+'こで オープン';
+        else stt='じゅんび中';
+        b.innerHTML='<span class="disc"><span class="no">'+r.no+'</span>'+(def?'<canvas width="192" height="192" aria-hidden="true"></canvas>':'<span class="q" aria-hidden="true">'+(open?'…':LOCK)+'</span>')+'</span><span class="ti">'+esc(r.title)+'</span><span class="stt">'+stt+'</span>';
+        if(def){const g=b.querySelector('canvas').getContext('2d');g.scale(1.92,1.92);g.globalAlpha=open?1:.5;A.draw(g,def.art,50,50,100)}
+        if(def&&open)b.addEventListener('click',()=>{sfx.tap();showPre(def)});else b.disabled=true;
+        row.appendChild(b)});
+      sec.appendChild(row)}
+    grid.appendChild(sec)});
   newly=[];
+}
+const LOCK='<svg viewBox="0 0 24 24" width="30" height="30"><rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>';
+function decorate(){
+  const lg=$('logo'),cols=['#ff4d3d','#ffb300','#19b36b','#2f7bff','#a14dff','#ff3d8b'];
+  lg.innerHTML=['えいご','クッキング','パーティー!'].map((w,k)=>'<span class="ln ln'+k+'">'+[...w].map((ch,i)=>'<i style="color:'+cols[(i+k*2)%6]+';--r:'+((i%2?4:-5))+'deg;--d:'+(-(i+k)*.18)+'s">'+ch+'</i>').join('')+'</span>').join('');
+  const dc=$('deco');dc.innerHTML='';['i_burger','i_kart','i_pizza','i_chess','i_ink','i_mole'].forEach((n,i)=>{const c=document.createElement('canvas');c.width=c.height=160;c.style.setProperty('--d',-i*.35+'s');const g=c.getContext('2d');g.scale(1.6,1.6);A.draw(g,n,50,50,100);dc.appendChild(c)});
+  document.querySelector('.bunting').innerHTML=Array.from({length:11},(_,i)=>'<b style="background:'+cols[i%6]+'"></b>').join('');
 }
 const MODE={solo:'ひとりで スコアアタック',cpu:'コンピューターと たいせん','2p':'ふたりで たいせん'};
 function showPre(def){
@@ -178,7 +193,7 @@ EK.boot=function(){
   $('c3').addEventListener('click',()=>{save.course=3;persist();renderHub()});
   $('snd').addEventListener('click',()=>{save.sound=!save.sound;persist();renderHub();sfx.tap()});
   $('quit').addEventListener('click',()=>{if(!cur)return;if(!confirm('ゲームを やめますか？'))return;const c=cur;c.stop=true;c.game.destroy&&c.game.destroy();cur=null;try{speechSynthesis.cancel()}catch(e){}show('hub');renderHub()});
-  renderHub();show('hub');
+  decorate();renderHub();show('hub');
 };
 EK._debug={save,start:(no,mode)=>startGame(EK.games[no],mode||'solo'),cur:()=>cur};
 })();

@@ -133,11 +133,11 @@ start(api){
 /* 10 もぐらリスニング */
 EK.register({id:'mole',no:10,art:'i_mole',time:60,stars:[60,130,200],modes:['solo','cpu','2p'],twoP:'turn',
 skill:'リスニング：聞こえた ことばを えらぶ',
-how:'えいごが 聞こえたら、その ことばの 絵や いみを もっている もぐらを タップ！ カードを タップすると もういちど 聞けるよ。',
+how:'えいごが 聞こえたら、その ことばの いみを もっている もぐらを タップ！ カードを タップすると もういちど 聞けるよ。',
 start(api){
   const HX=[70,180,290],HY=[280,400,520];let target,isPic,items,moles=[],phaseT=0;
   function pop(){const holes=api.shuffle([0,1,2,3,4,5,6,7,8]).slice(0,4);moles=items.map((it,i)=>({it,h:holes[i],up:0,down:false}));phaseT=Math.max(1.6,2.8-api.el*.016)}
-  function newRound(){isPic=Math.random()<(api.course===4?.5:.3);
+  function newRound(){isPic=false;
     if(isPic){target=api.Q.food();items=api.shuffle([target].concat(api.shuffle(api.D.foods.filter(f=>f!==target)).slice(0,3)))}
     else{target=api.Q.word();items=api.Q.choices(target,4)}
     api.say(target.en);pop()}
