@@ -12,7 +12,7 @@ EK.util={clamp,rand,shuffle,FONT,W,H,HUD};
 
 /* ---- 保存 ---- */
 const SKEY='eigo-party-v1';
-const save={stars:{},best:{},miss:{},course:4,sound:true,tilt:false,cpu:1};
+const save={stars:{},best:{},miss:{},m:{},coins:0,course:4,sound:true,tilt:false,cpu:1};
 try{Object.assign(save,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
 function persist(){try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
 const totalStars=()=>Object.values(save.stars).reduce((a,b)=>a+b,0);
@@ -33,8 +33,9 @@ async function enableTilt(){try{if(typeof DeviceOrientationEvent==='undefined')r
 
 /* ---- 出題 ---- */
 const recent=[];
-function weighted(arr){let tot=0;const ws=arr.map(it=>{const w=1+2*Math.min(save.miss[it.key]||0,3);tot+=w;return w});for(let n=0;n<6;n++){let r=Math.random()*tot,pick=arr[arr.length-1];for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0){pick=arr[i];break}}if(recent.indexOf(pick.key)<0||n===5){recent.push(pick.key);if(recent.length>8)recent.shift();return pick}}}
+function weighted(arr){let tot=0;const ws=arr.map(it=>{const lv=save.m[it.key],w=(lv===undefined?3:[2.6,1.6,.7,.2][lv])+1.5*Math.min(save.miss[it.key]||0,3);tot+=w;return w});for(let n=0;n<6;n++){let r=Math.random()*tot,pick=arr[arr.length-1];for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0){pick=arr[i];break}}if(recent.indexOf(pick.key)<0||n===5){recent.push(pick.key);if(recent.length>8)recent.shift();return pick}}}
 function lv(){const r=Math.random();return save.course===4?(r<.4?5:4):(r<.1?5:r<.4?4:3)}
+EK.pickW=weighted;
 const Q={
   word(){return weighted(D.words[lv()])},
   choices(item,n){const pool=shuffle(D.words[item.lv].filter(w=>w.ja!==item.ja)).slice(0,n-1);pool.push(item);return shuffle(pool)},
@@ -52,6 +53,10 @@ function renderHub(){
   $('snd').textContent=save.sound?'おと ON':'おと OFF';
   const nx=D.roadmap.find(r=>need(r.no)>ts);
   $('next').textContent=nx?'つぎの ゲームまで あと ★'+(need(nx.no)-ts)+'こ':'ぜんぶの ゲームが ひらいたよ！';
+  const mt=meter(),T=mt.reduce((a,x)=>a+x.tot,0),K=mt.reduce((a,x)=>a+x.ok,0),pc=Math.round(K/T*100);
+  $('meter').innerHTML='<div class="mhead"><b>合かくメーター</b><span>'+save.course+'級コース</span><strong>'+pc+'%</strong></div><div class="mbar big"><i style="width:'+pc+'%"></i></div>'+
+    '<div class="mrows">'+mt.map(x=>'<div class="mrow"><span>'+x.n+'</span><div class="mbar"><i style="width:'+Math.round(x.ok/x.tot*100)+'%"></i></div><em>'+x.ok+'/'+x.tot+'</em></div>').join('')+'</div>'+
+    '<p class="mnote">2回 つづけて 正かいした もんだいが「おぼえた」に なるよ。100%が ゴール！　コイン '+save.coins+' まい（'+rankName()+'）</p>';
   const grid=$('grid');grid.innerHTML='';
   const ZONES=[['スタートひろば','z1'],['キッチンどおり','z2'],['グルメアイランド','z3'],['バトルサーキット','z4'],['ぼうけんマウンテン','z5'],['えいけんキャッスル','z6']];
   ZONES.forEach((z,zi)=>{
@@ -75,6 +80,23 @@ function renderHub(){
     grid.appendChild(sec)});
   newly=[];
 }
+function meter(){const c=save.course,lvs=c===4?[5,4]:[5,4,3],ex=c===4?[4]:[4,3],F=(a,f)=>a.reduce((o,l)=>o.concat(f(l)),[]);
+  const cats=[['たんご・じゅくご',F(lvs,l=>D.words[l])],['ぶんぽう・語順',F(lvs,l=>D.gram[l].concat(D.order[l]))],['かいわ',F(ex,l=>D.conv[l])],['リスニング',F(ex,l=>D.dia[l].concat(D.talk[l]))],['長文',F(ex,l=>F(D.read[l],r=>r.qs))]];
+  if(c===3)cats.push(['さくぶん',F(D.write,w=>w.steps)]);
+  return cats.map(x=>({n:x[0],tot:x[1].length,ok:x[1].filter(i=>(save.m[i.key]||0)>=2).length}))}
+const RANKS=[[0,'みならいコック'],[150,'ルーキーシェフ'],[400,'うでききシェフ'],[800,'スターシェフ'],[1500,'マスターシェフ'],[3000,'でんせつの シェフ']];
+const rankName=()=>RANKS.filter(r=>save.coins>=r[0]).pop()[1];
+/* ---- パーティーモード：アクション3つ＋試験形式1つを まぜて れんぞくで あそぶ ---- */
+let party=null;
+function startParty(){const ts=totalStars(),ok=n=>EK.games[n]&&ts>=need(n);
+  const act=shuffle([1,2,3,4,5,6,7,9,10].filter(ok)).slice(0,3),ex=shuffle([11,12,13,14,15,16].filter(ok))[0];
+  const list=ex?[act[0],ex,act[1],act[2]]:act.concat(shuffle([1,2,3,4,5,6,7,9,10].filter(n=>ok(n)&&act.indexOf(n)<0)).slice(0,1));
+  party={list:list.map(n=>EK.games[n]),i:0,coins:0,log:[]};showPre(party.list[0])}
+function partyEnd(){const p=party;party=null;const before=rankName();save.coins+=p.coins;persist();const after=rankName();sfx.win();
+  $('result').innerHTML='<div class="panel"><h2>パーティー けっか！</h2><div class="card"><ul class="plog">'+p.log.map(l=>'<li><span>'+esc(l.t)+'</span><b>'+'★'.repeat(l.s)+'<i>'+'★'.repeat(3-l.s)+'</i></b><em>+'+l.c+'</em></li>').join('')+'</ul></div>'+
+    '<p class="coinbig">コイン +'+p.coins+'</p>'+(after!==before?'<div class="card"><p class="lead">ランクアップ！ 「'+after+'」</p></div>':'<p class="note" style="text-align:center">いまの ランク：'+after+'（コイン '+save.coins+' まい）</p>')+
+    '<button type="button" class="btn" id="pagain">もういちど パーティー</button><button type="button" class="btn plain" id="home">ホームへ</button></div>';
+  $('pagain').addEventListener('click',startParty);$('home').addEventListener('click',()=>{show('hub');renderHub()});show('result')}
 const LOCK='<svg viewBox="0 0 24 24" width="30" height="30"><rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>';
 function decorate(){
   const lg=$('logo'),cols=['#ff4d3d','#ffb300','#19b36b','#2f7bff','#a14dff','#ff3d8b'];
@@ -84,14 +106,14 @@ function decorate(){
 }
 const MODE={solo:'ひとりで スコアアタック',cpu:'コンピューターと たいせん','2p':'ふたりで たいせん'};
 function showPre(def){
-  const el=$('pre');
-  el.innerHTML='<div class="panel"><h2>'+esc(def.title)+'</h2><div class="hero"><canvas width="360" height="360" aria-hidden="true"></canvas></div>'+
+  const el=$('pre');const pm=party?(def.modes.indexOf('cpu')>=0?'cpu':'solo'):null;
+  el.innerHTML='<div class="panel">'+(party?'<p style="text-align:center;margin:0"><span class="tag">パーティー '+(party.i+1)+' / '+party.list.length+' ゲーム目</span></p>':'')+'<h2>'+esc(def.title)+'</h2><div class="hero"><canvas width="360" height="360" aria-hidden="true"></canvas></div>'+
    '<p style="text-align:center;margin:0"><span class="tag">'+esc(def.skill)+'</span></p>'+
    '<div class="card"><p style="margin:0">'+esc(def.how)+'</p></div>'+
    (def.tilt?'<div class="card row"><span class="l">そうさ</span><div class="seg"><button type="button" id="t0">タッチ</button><button type="button" id="t1">かたむけ</button></div><p class="note" id="tnote"></p></div>':'')+
    (def.modes.indexOf('cpu')>=0?'<div class="card row"><span class="l">あいての つよさ</span><div class="seg" id="cpus"><button type="button">よわい</button><button type="button">ふつう</button><button type="button">つよい</button></div></div>':'')+
-   def.modes.map((m,i)=>'<button type="button" class="btn'+(i?' alt':'')+'" data-m="'+m+'">'+MODE[m]+'</button>').join('')+
-   '<button type="button" class="btn plain" id="back">もどる</button></div>';
+   (party?'<button type="button" class="btn" data-m="'+pm+'">スタート！</button>':def.modes.map((m,i)=>'<button type="button" class="btn'+(i?' alt':'')+'" data-m="'+m+'">'+MODE[m]+'</button>').join(''))+
+   '<button type="button" class="btn plain" id="back">'+(party?'パーティーを やめる':'もどる')+'</button></div>';
   const g=el.querySelector('canvas').getContext('2d');g.scale(3.6,3.6);A.draw(g,def.art,50,50,100);
   const cp=el.querySelector('#cpus');
   if(cp){const bs=[...cp.children],upd=()=>bs.forEach((b,i)=>b.setAttribute('aria-pressed',i===save.cpu));bs.forEach((b,i)=>b.addEventListener('click',()=>{save.cpu=i;persist();upd();sfx.tap()}));upd()}
@@ -99,7 +121,7 @@ function showPre(def){
     t0.addEventListener('click',()=>{save.tilt=false;persist();upd();note.textContent=''});
     t1.addEventListener('click',async()=>{const ok=await enableTilt();save.tilt=ok;persist();upd();note.textContent=ok?'スマホを かたむけて うごかすよ。':'この たんまつでは かたむけが つかえません。タッチで あそんでね。'});upd()}
   el.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;if(def.tilt&&save.tilt)await enableTilt();say(' ');startGame(def,b.dataset.m)}));
-  $('back').addEventListener('click',()=>{show('hub');renderHub()});
+  $('back').addEventListener('click',()=>{party=null;show('hub');renderHub()});
   show('pre');
 }
 
@@ -113,8 +135,8 @@ const api={W,H,HUD,A,Q,D,sfx,say,sayAll,txt,wrap,rand,clamp,shuffle,
   get mode(){return cur.mode},get time(){return cur.time},get el(){return cur.el},get score(){return cur.score},get cpu(){return save.cpu},get course(){return save.course},get soundOn(){return save.sound},
   add(n){cur.score=Math.max(0,cur.score+n)},
   float(x,y,t,c,size){x=clamp(x,Math.min(180,String(t).length*(size||18)*.5+6),Math.max(180,W-String(t).length*(size||18)*.5-6));cur.floats.push({x,y,t,c:c||'#fff',size:size||18,life:1.1})},
-  right(item,x,y,pts){sfx.ok();if(pts){api.add(pts);api.float(x,y,'+'+pts,'#ffe14a',22)}cur.okN++;if(item&&item.key&&save.miss[item.key]){save.miss[item.key]--;if(save.miss[item.key]<=0)delete save.miss[item.key]}},
-  wrong(item,x,y){sfx.ng();shakeT=.3;cur.ngN++;if(x!=null)api.float(x,y,'×','#ff5a4a',30);if(item){cur.missed.set(item.key||item.en,item);if(item.key)save.miss[item.key]=(save.miss[item.key]||0)+1}},
+  right(item,x,y,pts){sfx.ok();if(pts){api.add(pts);api.float(x,y,'+'+pts,'#ffe14a',22)}cur.okN++;if(item&&item.key)save.m[item.key]=Math.min(3,(save.m[item.key]||0)+1);if(item&&item.key&&save.miss[item.key]){save.miss[item.key]--;if(save.miss[item.key]<=0)delete save.miss[item.key]}},
+  wrong(item,x,y){sfx.ng();shakeT=.3;cur.ngN++;if(x!=null)api.float(x,y,'×','#ff5a4a',30);if(item){cur.missed.set(item.key||item.en,item);if(item.key){save.miss[item.key]=(save.miss[item.key]||0)+1;save.m[item.key]=0}}},
   shake(){shakeT=.3},
   tilt(){return save.tilt&&tilt.on?tilt:null},
   finish(res){endRun(res||{})}
@@ -175,9 +197,10 @@ function showResult(c){
     '<p class="note" style="text-align:center">せいかい '+c.okN+'　まちがい '+c.ngN+'　／　★の めやす：'+def.stars.join('・')+'てん</p>'+
     (fresh.length?'<div class="card"><p class="lead">あたらしい ゲーム：'+esc(fresh.join('、'))+'</p></div>':'')+
     (missed.length?'<div class="card"><p style="margin:0 0 8px;font-weight:700">もういちど おぼえよう</p><ul class="miss">'+missed.map((m,i)=>'<li><span><span class="en">'+esc(m.en)+'</span><br><span class="ja">'+esc(m.ja)+'</span></span><button type="button" data-i="'+i+'">きく</button></li>').join('')+'</ul></div>':'<div class="card"><p class="lead">まちがい なし！ すごい！</p></div>')+
-    '<button type="button" class="btn" id="again">もういちど</button><button type="button" class="btn plain" id="home">ホームへ</button></div>';
+    (party?'<p class="coinbig">コイン +'+(stars*10+(win?10:0)+5)+'</p><button type="button" class="btn" id="pnext">'+(party.i+1<party.list.length?'つぎの ゲームへ':'けっか はっぴょう')+'</button>':'<button type="button" class="btn" id="again">もういちど</button><button type="button" class="btn plain" id="home">ホームへ</button>')+'</div>';
   el.querySelectorAll('.miss button').forEach(b=>b.addEventListener('click',()=>say(missed[+b.dataset.i].en)));
-  $('again').addEventListener('click',()=>showPre(def));$('home').addEventListener('click',()=>{show('hub');renderHub()});
+  if(party){const cn=stars*10+(win?10:0)+5;party.coins+=cn;party.log.push({t:def.title,s:stars,c:cn});$('pnext').addEventListener('click',()=>{party.i++;if(party.i<party.list.length)showPre(party.list[party.i]);else partyEnd()})}
+  else{$('again').addEventListener('click',()=>showPre(def));$('home').addEventListener('click',()=>{show('hub');renderHub()})}
   cur=null;show('result');
 }
 /* ---- 入力 ---- */
@@ -192,9 +215,10 @@ EK.register=function(def){const r=D.roadmap[def.no-1];def.title=r.title;EK.games
 EK.boot=function(){
   $('c4').addEventListener('click',()=>{save.course=4;persist();renderHub()});
   $('c3').addEventListener('click',()=>{save.course=3;persist();renderHub()});
+  $('partyBtn').addEventListener('click',()=>{sfx.tap();startParty()});
   $('snd').addEventListener('click',()=>{save.sound=!save.sound;persist();renderHub();sfx.tap()});
-  $('quit').addEventListener('click',()=>{if(!cur)return;if(!confirm('ゲームを やめますか？'))return;const c=cur;c.stop=true;c.game.destroy&&c.game.destroy();cur=null;try{speechSynthesis.cancel()}catch(e){}show('hub');renderHub()});
+  $('quit').addEventListener('click',()=>{if(!cur)return;if(!confirm('ゲームを やめますか？'))return;const c=cur;c.stop=true;c.game.destroy&&c.game.destroy();cur=null;party=null;persist();try{speechSynthesis.cancel()}catch(e){}show('hub');renderHub()});
   decorate();renderHub();show('hub');
 };
-EK._debug={save,start:(no,mode)=>startGame(EK.games[no],mode||'solo'),cur:()=>cur};
+EK._debug={finish:()=>endRun({}),save,start:(no,mode)=>startGame(EK.games[no],mode||'solo'),cur:()=>cur};
 })();

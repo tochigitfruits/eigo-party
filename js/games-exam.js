@@ -14,7 +14,7 @@ A.add('i_boss4',crown('4'));A.add('i_boss3',crown('3'));
 
 /* ---- 問題づくり ---- */
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const bag={};function draw1(name,lv){const k=name+lv;if(!bag[k]||!bag[k].length)bag[k]=U.shuffle(D[name][lv]);return bag[k].pop()}
+function draw1(name,lv){return EK.pickW(D[name][lv])}
 const lvOf=api=>api.course===4?4:(Math.random()<.3?4:3);
 const qConvR=(lv)=>{const c=draw1('conv',lv);return{big:'A:  '+c.a+'\nB:  (　　　　　)',prompt:'B の へんじは どれ？',opts:c.opts,ans:c.ans,ja:c.ja,en:c.en,key:c.key}};
 const qConvL=(lv)=>{const c=draw1('conv',lv);return{audio:[{t:c.a,v:0}],script:'A:  '+c.a+'\nB:  '+c.ans,prompt:'へんじとして よいのは どれ？',opts:c.opts,ans:c.ans,ja:c.ja,en:c.en,key:c.key}};
@@ -22,8 +22,8 @@ const qDia=(lv)=>{const d=draw1('dia',lv);return{audio:d.lines.map((t,i)=>({t,v:
 const qTalk=(lv)=>{const d=draw1('talk',lv);return{audio:[{t:d.text,v:0},{t:'Question. '+d.q,v:1}],script:d.text,prompt:d.q,opts:d.opts,ans:d.ans,ja:d.ja,en:d.en,key:d.key}};
 const qRead=(lv)=>{const r=draw1('read',lv);return r.qs.map(q=>({passage:r.text,prompt:q.q,opts:q.opts,ans:q.ans,ja:r.ja,en:q.en,key:q.key}))};
 const qGram=(lv)=>{const q=pick(D.gram[lv]);return{big:q.text,prompt:'（　　）に 入るのは どれ？',opts:q.opts,ans:q.ans,ja:q.ja,en:q.en,key:q.key}};
-let wbag=[];function qWrite(){if(!wbag.length)wbag=U.shuffle(D.write);const w=wbag.pop(),built=[];const NAME=['① じぶんの 考え','② 理由が 2つ あると 言う','③ 1つ目の 理由','④ 2つ目の 理由'],E=['① 1つ目の 質問の 答え','② 2つ目の 質問の 答え'];
-  return w.steps.map((s,i)=>({passage:()=>'QUESTION\n'+w.q+'\n（'+w.ja+'）\n\nきみの 答え\n'+(built.join(' ')||'…'),prompt:(w.steps.length===2?E:NAME)[i]+'として 正しい 文は？',opts:s.opts,ans:s.ans,ja:'正しい文： '+s.ans,en:s.ans,done:()=>built.push(s.ans)}))}
+let wbag=[];function qWrite(){if(!wbag.length)wbag=U.shuffle(D.write);const w=wbag.pop(),built=[];w.steps.forEach(s=>{if(!s.key)s.key='wr:'+s.ans});const NAME=['① じぶんの 考え','② 理由が 2つ あると 言う','③ 1つ目の 理由','④ 2つ目の 理由'],E=['① 1つ目の 質問の 答え','② 2つ目の 質問の 答え'];
+  return w.steps.map((s,i)=>({passage:()=>'QUESTION\n'+w.q+'\n（'+w.ja+'）\n\nきみの 答え\n'+(built.join(' ')||'…'),prompt:(w.steps.length===2?E:NAME)[i]+'として 正しい 文は？',opts:s.opts,ans:s.ans,ja:'正しい文： '+s.ans,en:s.ans,key:s.key,done:()=>built.push(s.ans)}))}
 
 
 function wl(g,text,maxW){const out=[];text.split('\n').forEach(par=>{const ws=par.split(' ');let line='';ws.forEach(w=>{while(g.measureText(w).width>maxW){if(line){out.push(line);line=''}let n=w.length;while(n>1&&g.measureText(w.slice(0,n)).width>maxW)n--;out.push(w.slice(0,n));w=w.slice(n)}const t=line?line+' '+w:w;if(g.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t});out.push(line)});return out}
@@ -31,7 +31,7 @@ function fitTxt(g,api,s,x,y,size,maxW,col){let z=size;g.font='bold '+z+'px '+U.F
 
 function exam(def,build){
   EK.register(Object.assign({time:0,stars:[60,95,125],modes:['solo','2p'],twoP:'turn'},def,{start(api){
-    const N=def.n||10,LIMIT=def.limit||30;let queue=[],q=null,idx=0,tq=0,state='ask',st=0,marks=[],combo=0,picked=-1,dead=false;
+    const N=def.n||10,LIMIT=def.limit||30;let queue=[],q=null,idx=0,tq=0,state='ask',st=0,marks=[],combo=0,picked=-1,dead=false,bt=0,bp=0;const FOODS=['egg','meat','fish','shrimp','tomato','cheese'],bx=()=>180+Math.sin(bp)*150;let bf='egg';
     const btn=i=>[14,474+i*55,332,49];
     function next(){if(idx>=N){dead=true;api.finish(def.fin?def.fin(api,marks):{});return}
       if(!queue.length){const b=build(api,idx);queue=Array.isArray(b)?b.slice():[b]}
@@ -40,12 +40,12 @@ function exam(def,build){
       try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
       if(ok){combo++;const pts=def.flat?def.flat:10+Math.round(5*tq/LIMIT)+(combo>=3?2:0);api.right(q,180,392,pts);if(combo>=3)api.float(180,366,combo+' れんぞく！','#ffe14a',16)}
       else{combo=0;api.wrong(q,180,392)}
-      if(q.done)q.done();state='show';st=ok?1.8:3.6}
+      if(q.done)q.done();if(ok&&!def.flat){state='bonus';bt=2.4;bp=Math.random()*6;bf=FOODS[Math.floor(Math.random()*FOODS.length)]}else{state='show';st=ok?1.2:3.6}}
     next();
     return{
       destroy(){dead=true},
-      update(dt){if(dead)return;if(state==='ask'){tq-=dt;if(tq<=0)answer(-1)}else{st-=dt;if(st<=0)next()}},
-      tap(x,y){if(dead)return;if(state==='show'){if(st<(marks[marks.length-1]?1.4:3))st=0;return}
+      update(dt){if(dead)return;if(state==='ask'){tq-=dt;if(tq<=0)answer(-1)}else if(state==='bonus'){bp+=dt*(4.2+idx*.15);bt-=dt;if(bt<=0){state='show';st=.5}}else{st-=dt;if(st<=0)next()}},
+      tap(x,y){if(dead)return;if(state==='bonus'){const d=Math.abs(bx()-180),b=d<14?8:d<34?5:d<64?2:0;if(b){api.add(b);api.float(180,340,(b===8?'ぴったり！ ':'キャッチ！ ')+'+'+b,'#ffe14a',20);api.sfx.pop()}else{api.float(180,340,'おしい！','#fff',18);api.sfx.tap()}state='show';st=.9;return}if(state==='show'){if(st<(marks[marks.length-1]?1.4:3))st=0;return}
         for(let i=0;i<3;i++){const b=btn(i);if(x>b[0]&&x<b[0]+b[2]&&y>b[1]&&y<b[1]+b[3]){answer(i);return}}
         if(q.audio&&y<420)api.sayAll(q.audio)},
       draw(g){A.drawBg(g,'kitchen');
@@ -58,13 +58,14 @@ function exam(def,build){
         else{const text=q.audio?q.script:typeof q.passage==='function'?q.passage():(q.passage||q.big),big=!q.passage&&!q.audio;let z=big?22:18,lines;
           for(;;z--){g.font='bold '+z+'px '+U.FONT;lines=wl(g,text,316);if(lines.length*z*1.38<=y1-y0-20||z<=11)break}
           const lh=z*1.38,ty=big?(y0+y1)/2-lines.length*lh/2+lh/2:y0+14+lh/2;lines.forEach((l,i)=>api.txt(g,l,big?180:22,ty+i*lh,z,'#22263a',big?'center':'left'))}
-        g.fillStyle=state==='show'?(marks[marks.length-1]?'#157a43':'#b3261e'):'#1f2a44';A.rr(g,10,416,340,50,10);g.fill();
+        if(state==='bonus'){g.fillStyle='rgba(255,253,246,.96)';A.rr(g,14,322,332,82,12);g.fill();g.strokeStyle='#d9361e';g.lineWidth=3;g.stroke();api.txt(g,'ボーナスチャンス！ フライパンの 上で タップ',180,336,13,'#b0391f','center');g.save();g.translate(180,388);A.panSide(g,.8);g.restore();const x=bx();A.draw(g,bf,x,366-Math.abs(Math.cos(bp))*14,40,bp)}
+        g.fillStyle=state!=='ask'?(marks[marks.length-1]?'#157a43':'#b3261e'):'#1f2a44';A.rr(g,10,416,340,50,10);g.fill();
         if(state==='ask')api.wrap(g,q.prompt,180,441,324,17,q.prompt.length>38?13:15,'#fff','center');
         else{const t=(marks[marks.length-1]?'○　':'×　')+q.ja,z=t.length>46?11:t.length>26?12:14;g.font='bold '+z+'px '+U.FONT;const ls=wl(g,t,326).slice(0,3);ls.forEach((l,i)=>api.txt(g,l,180,441-(ls.length-1)*(z+3)/2+i*(z+3),z,'#fff','center'))}
         for(let i=0;i<3;i++){const b=btn(i),isAns=q.sh[i]===q.ans;let col='#fffdf6',ink='#22263a';
-          if(state==='show'){if(isAns){col='#1f9d55';ink='#fff'}else if(i===picked){col='#e5484d';ink='#fff'}else col='#d9dbe3'}
+          if(state!=='ask'){if(isAns){col='#1f9d55';ink='#fff'}else if(i===picked){col='#e5484d';ink='#fff'}else col='#d9dbe3'}
           g.fillStyle='rgba(0,0,0,.22)';A.rr(g,b[0],b[1]+3,b[2],b[3],12);g.fill();g.fillStyle=col;A.rr(g,b[0],b[1],b[2],b[3],12);g.fill();g.strokeStyle='#22263a';g.lineWidth=2;g.stroke();
-          fitTxt(g,api,(state==='show'&&isAns?'○ ':state==='show'&&i===picked?'× ':'')+q.sh[i],180,b[1]+b[3]/2+1,17,316,ink)}
+          fitTxt(g,api,(state!=='ask'&&isAns?'○ ':state!=='ask'&&i===picked?'× ':'')+q.sh[i],180,b[1]+b[3]/2+1,17,316,ink)}
       }};
   }}));
 }

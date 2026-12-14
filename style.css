@@ -108,3 +108,17 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px;box-shadow:0 0 0 
 #quit{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:26px;line-height:1;border-radius:0 0 0 12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .top,.map,.foot{position:relative;z-index:1}
+
+/* ---- パーティー・合かくメーター ---- */
+.partybtn{display:flex;flex-direction:column;align-items:center;width:100%;margin:var(--s3) 0 0;padding:10px 12px;border-radius:26px;border:5px solid #fff;background:linear-gradient(#ff5fa2,#ff3d6e);color:#fff;box-shadow:0 7px 0 #a8123f;animation:pulse 1.6s ease-in-out infinite;transition:transform var(--dur)}
+.partybtn:active{transform:translateY(4px);box-shadow:0 3px 0 #a8123f}
+.partybtn .pb1{font-size:26px;font-weight:900;-webkit-text-stroke:6px var(--c-night);paint-order:stroke fill;line-height:1.2}
+.partybtn .pb2{font-size:13px;font-weight:900}
+.meter{margin:var(--s4) 0 0;background:#fff;border:4px solid var(--c-night);border-radius:var(--r-md);box-shadow:0 5px 0 var(--c-night);padding:var(--s3);text-align:left}
+.mhead{display:flex;align-items:baseline;gap:8px}.mhead b{font-size:18px;font-weight:900}.mhead span{font-size:13px;font-weight:700;color:var(--c-muted)}.mhead strong{margin-left:auto;font-size:26px;font-weight:900;color:var(--c-primary)}
+.mbar{height:10px;border-radius:99px;background:#e3e7f2;overflow:hidden;flex:1}.mbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#19b36b,#7be36a)}
+.mbar.big{height:18px;border:3px solid var(--c-night);background:#fff}.mbar.big i{background:linear-gradient(90deg,#ffb300,#ff4d3d)}
+.mrows{margin-top:8px;display:grid;gap:4px}.mrow{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}.mrow span{width:9.5em}.mrow em{font-style:normal;width:5.2em;text-align:right;color:var(--c-muted)}
+.mnote{margin:8px 0 0;font-size:12px;font-weight:700;color:var(--c-muted);line-height:1.5}
+.coinbig{text-align:center;margin:0;font-size:30px;font-weight:900;color:var(--c-star);-webkit-text-stroke:6px var(--c-night);paint-order:stroke fill}
+.plog{list-style:none;margin:0;padding:0;display:grid;gap:6px}.plog li{display:flex;align-items:center;gap:8px;font-weight:900}.plog span{flex:1;overflow-wrap:anywhere}.plog b{color:var(--c-star)}.plog i{font-style:normal;color:#c9d3ea}.plog em{font-style:normal;width:3.5em;text-align:right;color:var(--c-accent)}
