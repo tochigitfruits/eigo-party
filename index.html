@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>えいごクッキングパーティー</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section id="hub">
+    <header class="top">
+      <h1>えいごクッキングパーティー</h1>
+      <p class="sub">あそんで めざせ 英検4級・3級</p>
+      <div class="bar">
+        <div class="starbox" aria-label="あつめた星"><span class="st">★</span><b id="stars">0</b><small>/ 180</small></div>
+        <div class="seg" role="group" aria-label="コース">
+          <button id="c4" type="button">4級コース</button>
+          <button id="c3" type="button">3級コース</button>
+        </div>
+        <button id="snd" type="button" class="ghost">おと ON</button>
+      </div>
+      <p id="next" class="next"></p>
+    </header>
+    <div id="grid" class="grid"></div>
+    <footer class="foot">星を あつめると あたらしい ゲームが ふえるよ（ぜんぶで 60）</footer>
+  </section>
+  <section id="pre" hidden></section>
+  <section id="play" hidden>
+    <div id="stage"><canvas id="cv"></canvas><button id="quit" type="button" aria-label="ゲームをやめる">×</button></div>
+  </section>
+  <section id="result" hidden></section>
+</main>
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/core.js"></script>
+<script src="js/games-cook.js"></script>
+<script src="js/games-action.js"></script>
+<script src="js/chess.js"></script>
+<script>EK.boot();</script>
+</body>
+</html>
