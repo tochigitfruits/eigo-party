@@ -30,7 +30,7 @@ function wl(g,text,maxW){const out=[];text.split('\n').forEach(par=>{const ws=pa
 function fitTxt(g,api,s,x,y,size,maxW,col){let z=size;g.font='bold '+z+'px '+U.FONT;while(z>10&&g.measureText(s).width>maxW){z--;g.font='bold '+z+'px '+U.FONT}api.txt(g,s,x,y,z,col,'center')}
 
 function exam(def,build){
-  EK.register(Object.assign({time:0,stars:[60,95,125],modes:['solo','2p'],twoP:'turn'},def,{start(api){
+  EK.register(Object.assign({time:0,ownEnd:true,stars:[60,95,125],modes:['solo','2p'],twoP:'turn'},def,{start(api){
     const N=def.n||10,LIMIT=def.limit||30;let queue=[],q=null,idx=0,tq=0,state='ask',st=0,marks=[],combo=0,picked=-1,dead=false,bt=0,bp=0;const FOODS=['egg','meat','fish','shrimp','tomato','cheese'],bx=()=>180+Math.sin(bp)*150;let bf='egg';
     const btn=i=>[14,474+i*55,332,49];
     function next(){if(idx>=N){dead=true;api.finish(def.fin?def.fin(api,marks):{});return}
@@ -38,18 +38,18 @@ function exam(def,build){
       q=queue.shift();q.sh=api.shuffle(q.opts);idx++;tq=LIMIT;state='ask';picked=-1;if(q.audio)api.sayAll(q.audio)}
     function answer(i){if(state!=='ask')return;picked=i;const ok=i>=0&&q.sh[i]===q.ans;marks.push(ok);
       try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
-      if(ok){combo++;const pts=def.flat?def.flat:10+Math.round(5*tq/LIMIT)+(combo>=3?2:0);api.right(q,180,392,pts);if(combo>=3)api.float(180,366,combo+' れんぞく！','#ffe14a',16)}
+      if(ok){combo++;const pts=def.flat?def.flat:api.relax?12:10+Math.round(5*tq/LIMIT)+(combo>=3?2:0);api.right(q,180,392,pts);if(combo>=3)api.float(180,366,combo+' れんぞく！','#ffe14a',16)}
       else{combo=0;api.wrong(q,180,392)}
       if(q.done)q.done();if(ok&&!def.flat){state='bonus';bt=2.4;bp=Math.random()*6;bf=FOODS[Math.floor(Math.random()*FOODS.length)]}else{state='show';st=ok?1.2:3.6}}
     next();
     return{
       destroy(){dead=true},
-      update(dt){if(dead)return;if(state==='ask'){tq-=dt;if(tq<=0)answer(-1)}else if(state==='bonus'){bp+=dt*(4.2+idx*.15);bt-=dt;if(bt<=0){state='show';st=.5}}else{st-=dt;if(st<=0)next()}},
+      update(dt){if(dead)return;if(state==='ask'){if(!api.relax){tq-=dt;if(tq<=0)answer(-1)}}else if(state==='bonus'){bp+=dt*(api.relax?2.3:4.2+idx*.15);if(!api.relax)bt-=dt;if(bt<=0){state='show';st=.5}}else{st-=dt;if(st<=0)next()}},
       tap(x,y){if(dead)return;if(state==='bonus'){const d=Math.abs(bx()-180),b=d<14?8:d<34?5:d<64?2:0;if(b){api.add(b);api.float(180,340,(b===8?'ぴったり！ ':'キャッチ！ ')+'+'+b,'#ffe14a',20);api.sfx.pop()}else{api.float(180,340,'おしい！','#fff',18);api.sfx.tap()}state='show';st=.9;return}if(state==='show'){if(st<(marks[marks.length-1]?1.4:3))st=0;return}
         for(let i=0;i<3;i++){const b=btn(i);if(x>b[0]&&x<b[0]+b[2]&&y>b[1]&&y<b[1]+b[3]){answer(i);return}}
         if(q.audio&&y<420)api.sayAll(q.audio)},
       draw(g){A.drawBg(g,'kitchen');
-        g.fillStyle='#0e1526';g.fillRect(0,HUD,W,5);g.fillStyle=tq<8?'#ff5a4a':'#4ade80';g.fillRect(0,HUD,W*Math.max(0,tq/LIMIT),5);
+        if(!api.relax){g.fillStyle='#0e1526';g.fillRect(0,HUD,W,5);g.fillStyle=tq<8?'#ff5a4a':'#4ade80';g.fillRect(0,HUD,W*Math.max(0,tq/LIMIT),5)}
         for(let i=0;i<N;i++){const x=180+(i-(N-1)/2)*Math.min(22,330/N),m=marks[i];g.fillStyle=m===true?'#1f9d55':m===false?'#e5484d':i===idx-1?'#ffd24a':'#fff';A.ell(g,x,HUD+18,6.5,6.5);g.fill();g.strokeStyle='#22263a';g.lineWidth=1.5;g.stroke()}
         const y0=HUD+32,y1=408;g.fillStyle='rgba(0,0,0,.2)';A.rr(g,10,y0+3,340,y1-y0,14);g.fill();g.fillStyle='#fffdf6';A.rr(g,10,y0,340,y1-y0,14);g.fill();g.strokeStyle='#22263a';g.lineWidth=2;g.stroke();
         const listening=q.audio&&state==='ask';

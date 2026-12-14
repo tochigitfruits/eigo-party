@@ -13,23 +13,24 @@ EK.uiButton=button;
 function fitTxt(g,api,s,x,y,size,maxW,col){let z=size;g.font='bold '+z+'px '+U.FONT;while(z>10&&g.measureText(s).width>maxW){z--;g.font='bold '+z+'px '+U.FONT}api.txt(g,s,x,y,z,col,'center')}
 
 /* 1 バーガータワー（単語：えいご→いみ） */
-EK.register({id:'burger',no:1,art:'i_burger',time:60,stars:[60,130,210],modes:['solo','cpu','2p'],twoP:'turn',
+EK.register({id:'burger',no:1,art:'i_burger',time:60,rounds:10,rp:15,stars:[60,130,210],modes:['solo','cpu','2p'],twoP:'turn',
 skill:'たんご：えいご → いみ',
 how:'えいごの たんごが 出るよ。その「いみ」の ふだが ついた ぐざいが タワーの ま上に 来たら 画面を タップ！ まん中に のせるほど 高とく点。ずれて かたむくと くずれるよ。',
 start(api){
   const KEYS=['tomato','cheese','lettuce','meat','egg','bacon','onion','cucumber','mushroom','fish'];
   const baseX=180,groundY=604,beltY=150,LW=104,GAP=120,LOOP=480;
-  let stack=[],belt=[],target=null,t=0,drop=null,cam=0,fallen=[];
-  const sway=i=>Math.sin(t*1.7)*i*.8;
+  let stack=[],belt=[],target=null,t=0,drop=null,cam=0,fallen=[],pend=null;const RX=api.relax,NB=RX?3:4;
+  const sway=i=>Math.sin(t*1.7)*i*(RX?.45:.8);
   const hSum=()=>stack.reduce((a,p)=>a+A.LH[p.k],0);
   const topY=()=>groundY-20-hSum();
   const topX=()=>stack.length?stack[stack.length-1].x+sway(stack.length):baseX;
   const fresh=()=>{let f,n=0;do{f=api.Q.food(KEYS)}while(belt.some(b=>b.f===f)&&++n<20);return f};
-  function setRound(){target=api.Q.word();const ch=api.Q.choices(target,4);belt.forEach((b,i)=>b.w=ch[i]);api.say(target.en)}
-  for(let i=0;i<4;i++)belt.push({x:30+i*GAP,f:null,w:null});belt.forEach(b=>b.f=fresh());setRound();
+  const pendX=()=>180+Math.sin((t-pend.t0)*1.9)*95;
+  function setRound(){target=api.Q.word();const ch=api.Q.choices(target,NB);belt.forEach((b,i)=>b.w=ch[i]);api.say(target.en)}
+  for(let i=0;i<NB;i++)belt.push({x:RX?64+i*116:30+i*GAP,f:null,w:null});belt.forEach(b=>b.f=fresh());setRound();
   return{
     update(dt){t+=dt;const v=92+Math.min(stack.length,14)*5;
-      belt.forEach(b=>{b.x-=v*dt;if(b.x<-60)b.x+=LOOP});
+      if(!RX)belt.forEach(b=>{b.x-=v*dt;if(b.x<-60)b.x+=LOOP});
       cam+=(Math.max(0,hSum()-210)-cam)*Math.min(1,dt*5);
       if(drop){drop.vy+=1500*dt;drop.y+=drop.vy*dt;const h=A.LH[drop.f.k],landY=topY()+cam-h;
         if(drop.y>=landY){const dx=drop.x-topX();
@@ -41,6 +42,10 @@ start(api){
       fallen=fallen.filter(f=>{f.vy+=1000*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;return f.y<700});
     },
     tap(x,y){if(y<HUD+70){api.say(target.en);return}if(drop)return;
+      if(RX){if(pend){drop={f:pend.f,x:pendX(),y:250,vy:0};pend=null;api.sfx.pop();return}
+        const b=belt.find(o=>Math.abs(x-o.x)<58&&y>beltY-42&&y<beltY+68);if(!b)return;
+        if(b.w!==target){api.wrong(target,b.x,beltY);api.float(180,HUD+92,target.en+' ＝ '+target.ja,'#ffd0c8',16);setRound();return}
+        pend={f:b.f,t0:t};b.f=null;b.f=fresh();api.sfx.ok();return}
       const tx=topX();let it=null,best=62;belt.forEach(b=>{const d=Math.abs(b.x-tx);if(d<best){best=d;it=b}});
       if(!it){api.sfx.tap();api.float(tx,beltY+84,'まだだよ','#fff',15);return}
       if(it.w!==target){api.wrong(target,it.x,beltY);api.float(180,HUD+92,target.en+' ＝ '+target.ja,'#ffd0c8',16);setRound();return}
@@ -50,10 +55,12 @@ start(api){
       g.fillStyle='#2b2f3a';g.fillRect(0,beltY-38,W,108);g.fillStyle='#3d4352';for(let x=-(t*90%40);x<W;x+=40)g.fillRect(x,beltY-38,20,108);
       g.fillStyle='rgba(255,255,255,.12)';g.fillRect(0,beltY-38,W,5);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(0,beltY+66,W,6);
       belt.forEach(b=>{A.plate(g,b.x,beltY-4,30);A.draw(g,b.f.k,b.x,beltY-4,52);g.fillStyle='#fffdf6';A.rr(g,b.x-57,beltY+32,114,28,9);g.fill();g.strokeStyle='#22263a';g.lineWidth=2;g.stroke();fitTxt(g,api,b.w.ja,b.x,beltY+47,14,106,'#22263a')});
-      const tx=topX(),ty=topY()+cam;g.setLineDash([5,7]);g.strokeStyle='rgba(34,38,58,.45)';g.lineWidth=2;g.beginPath();g.moveTo(tx,beltY+76);g.lineTo(tx,ty-4);g.stroke();g.setLineDash([]);
-      g.fillStyle='rgba(34,38,58,.7)';g.beginPath();g.moveTo(tx-9,beltY+74);g.lineTo(tx+9,beltY+74);g.lineTo(tx,beltY+88);g.fill();
+      const tx=topX(),ty=topY()+cam;if(!RX||pend||drop){g.setLineDash([5,7]);g.strokeStyle='rgba(34,38,58,.45)';g.lineWidth=2;g.beginPath();g.moveTo(tx,beltY+76);g.lineTo(tx,ty-4);g.stroke();g.setLineDash([]);
+      g.fillStyle='rgba(34,38,58,.7)';g.beginPath();g.moveTo(tx-9,beltY+74);g.lineTo(tx+9,beltY+74);g.lineTo(tx,beltY+88);g.fill()}
       g.save();g.translate(0,cam);g.fillStyle='rgba(0,0,0,.25)';A.ell(g,baseX,groundY+10,84,9);g.fill();g.fillStyle=A.lg(g,0,groundY,0,groundY+12,['#ffffff','#d9d5ca']);A.rr(g,baseX-80,groundY,160,10,5);g.fill();A.layer(g,'bunB',baseX,groundY-20,LW);let y=groundY-20;stack.forEach((p,i)=>{y-=A.LH[p.k];A.layer(g,p.k,p.x+sway(i+1),y,LW)});g.restore();
       if(drop)A.layer(g,drop.f.k,drop.x,drop.y,LW);
+      if(pend){A.layer(g,pend.f.k,pendX(),250,LW);api.txt(g,'正かい！ タワーの 上で タップして つもう',180,296,14,'#22263a','center')}
+      else if(RX&&!drop)api.txt(g,'いみが 合う ぐざいを タップ（ゆっくりで OK）',180,beltY+92,13,'#22263a','center');
       fallen.forEach(f=>A.layer(g,f.k,f.x,f.y,LW));
       card(g,api,'この いみは どれ？',target.en,30,'タップで もういちど きく');
       api.txt(g,'たかさ '+stack.length+' だん',12,H-14,14,'#4a3418');
@@ -61,15 +68,19 @@ start(api){
 }});
 
 /* 2 フライパンキャッチ（文法の穴うめ） */
-EK.register({id:'catch',no:2,art:'i_pan',time:70,stars:[50,110,170],modes:['solo','cpu','2p'],twoP:'turn',tilt:true,
+EK.register({id:'catch',no:2,art:'i_pan',time:70,rounds:10,rp:12,stars:[50,110,170],modes:['solo','cpu','2p'],twoP:'turn',tilt:true,
 skill:'ぶんぽう：（　）に 入る ことば',
 how:'えいごの 文の（　）に 入る ことばを えらぶよ。正しい ことばの ふだが ついた 食べものだけを フライパンで キャッチ！ スマホを かたむけるか、ゆびで なぞって うごかそう。',
 start(api){
-  const pan={x:180,y:566,tx:180};let items=[],q=null,spT=.5,caught=[];
-  function setQ(){q=api.Q.grammar();items=[];spT=.5}
+  const pan={x:180,y:566,tx:180};let items=[],q=null,spT=.5,caught=[],fl=[],t=0;const RX=api.relax;
+  function setQ(){q=api.Q.grammar();items=[];spT=.5;if(RX)fl=q.opts.map((o,i)=>({o,f:api.Q.food(),x:70+i*110,y:HUD+168}))}
   setQ();
   return{
-    update(dt){const tl=api.tilt();if(tl)pan.x+=tl.x*480*dt;else pan.x+=(pan.tx-pan.x)*Math.min(1,dt*14);pan.x=clamp(pan.x,52,308);
+    update(dt){t+=dt;const tl=api.tilt();if(tl)pan.x+=tl.x*480*dt;else pan.x+=(pan.tx-pan.x)*Math.min(1,dt*14);pan.x=clamp(pan.x,52,308);
+      if(RX){const it=items[0];if(it){it.y+=it.vy*dt;it.x+=Math.sin(t*2.2)*28*dt;
+          if(it.y>pan.y-30&&it.y<pan.y+4&&Math.abs(it.x-pan.x)<50){api.right(q,it.x,pan.y-40,15);api.float(180,pan.y-96,q.en,'#fff',q.en.length>30?12:14);caught.push({f:it.f,life:.5});setQ()}
+          else if(it.y>H+30){api.right(q,180,pan.y-40,8);api.float(180,pan.y-96,'キャッチは おしい！ でも 正かい','#fff',14);setQ()}}
+        caught=caught.filter(c=>(c.life-=dt)>0);return}
       spT-=dt;if(spT<=0){spT=Math.max(.75,1.15-api.el*.004);const has=items.some(i=>i.o===q.ans),wr=q.opts.filter(o=>o!==q.ans);
         items.push({o:Math.random()<(has?.2:.55)?q.ans:wr[api.rand(wr.length)],f:api.Q.food(),x:56+Math.random()*248,y:HUD+110,vy:92+api.el*.8+Math.random()*26})}
       let res=0,hit=null;
@@ -78,9 +89,12 @@ start(api){
       else if(res<0){api.wrong(q,hit.x,pan.y-40);api.float(180,pan.y-96,q.en,'#ffd0c8',q.en.length>30?12:14);setQ()}
       caught=caught.filter(c=>(c.life-=dt)>0);
     },
-    tap(x){pan.tx=x},drag(x){pan.tx=x},
+    tap(x,y){if(RX&&!items.length&&y<HUD+230){const f=fl.find(o=>Math.abs(x-o.x)<54&&Math.abs(y-o.y)<52);if(!f)return;
+        if(f.o===q.ans){items=[{o:f.o,f:f.f,x:f.x,y:f.y,vy:150}];fl=[];api.sfx.ok()}else{api.wrong(q,f.x,f.y);api.float(180,pan.y-96,q.en,'#ffd0c8',q.en.length>30?12:14);setQ()}return}
+      pan.tx=x},drag(x,y){if(!RX||y>HUD+230||items.length)pan.tx=x},
     draw(g){A.drawBg(g,'kitchen');
-      items.forEach(it=>{A.draw(g,it.f.k,it.x,it.y-12,46);g.font='bold 17px '+U.FONT;const w=Math.max(54,g.measureText(it.o).width+22);g.fillStyle='rgba(0,0,0,.2)';A.rr(g,it.x-w/2,it.y+10,w,30,10);g.fill();g.fillStyle='#fffdf6';A.rr(g,it.x-w/2,it.y+7,w,30,10);g.fill();g.strokeStyle='#d9361e';g.lineWidth=2.5;g.stroke();api.txt(g,it.o,it.x,it.y+23,17,'#22263a','center')});
+      if(RX&&fl.length)api.txt(g,'えらんで タップ → おちてくるのを キャッチ！',180,HUD+262,13,'#22263a','center');
+      (RX?fl.map((o,i)=>Object.assign({},o,{y:o.y+Math.sin(t*2+i)*5})).concat(items):items).forEach(it=>{A.draw(g,it.f.k,it.x,it.y-12,46);g.font='bold 17px '+U.FONT;const w=Math.max(54,g.measureText(it.o).width+22);g.fillStyle='rgba(0,0,0,.2)';A.rr(g,it.x-w/2,it.y+10,w,30,10);g.fill();g.fillStyle='#fffdf6';A.rr(g,it.x-w/2,it.y+7,w,30,10);g.fill();g.strokeStyle='#d9361e';g.lineWidth=2.5;g.stroke();api.txt(g,it.o,it.x,it.y+23,17,'#22263a','center')});
       caught.forEach(c=>{g.globalAlpha=c.life*2;A.draw(g,c.f.k,pan.x-8,pan.y-22,44);g.globalAlpha=1});
       g.save();g.translate(pan.x,pan.y);A.panSide(g,1);g.restore();
       card(g,api,'（　）に 入るのは？',q.text,q.text.length>30?15:18);
@@ -89,7 +103,7 @@ start(api){
 }});
 
 /* 3 じゅうじゅうクッキング（単語：いみ→えいご） */
-EK.register({id:'cook',no:3,art:'i_cook',time:70,stars:[70,140,220],modes:['solo','cpu','2p'],twoP:'turn',tilt:true,
+EK.register({id:'cook',no:3,art:'i_cook',time:70,rounds:8,rp:24,stars:[70,140,220],modes:['solo','cpu','2p'],twoP:'turn',tilt:true,
 skill:'たんご：いみ → えいごの つづり',
 how:'日本語の いみが 出るよ。それに 合う えいごの ふだが ついた 食べものを、フライパンを うごかして 火の上に のせて やこう。メーターが みどりの うちに タップして できあがり！ やきすぎると こげるよ。',
 start(api){
@@ -112,7 +126,7 @@ start(api){
     update(dt){t+=dt;const tl=api.tilt();if(tl){pan.x+=tl.x*300*dt;pan.y+=tl.y*300*dt}
       pan.x=clamp(pan.x,84,276);pan.y=clamp(pan.y,250,500);
       slots.forEach((s,i)=>{const p=P(i),d=Math.hypot(p[0]-B.x,p[1]-B.y);
-        if(d<44){s.cook+=dt*.3*(1-d/110);if(Math.random()<dt*8)steam.push({x:p[0]+(Math.random()-.5)*24,y:p[1]-10,life:1})}
+        if(d<44){s.cook+=dt*(api.relax?.19:.3)*(1-d/110);if(Math.random()<dt*8)steam.push({x:p[0]+(Math.random()-.5)*24,y:p[1]-10,life:1})}
         if(s.cook>1.15){api.float(p[0],p[1]-40,'こげた！','#ffb0a0',16);api.add(-5);api.sfx.ng();fresh(i)}});
       steam=steam.filter(s=>{s.y-=40*dt;return(s.life-=dt)>0});
     },
@@ -139,7 +153,7 @@ start(api){
 }});
 
 /* 4 おすしレーン（語順） */
-EK.register({id:'sushi',no:4,art:'i_sushi',time:75,stars:[50,110,170],modes:['solo','cpu','2p'],twoP:'turn',
+EK.register({id:'sushi',no:4,art:'i_sushi',time:75,rounds:6,rp:22,roundOn:'right',stars:[50,110,170],modes:['solo','cpu','2p'],twoP:'turn',
 skill:'ならべかえ：文の じゅんばん',
 how:'日本語の 文を 見て、ながれてくる えいごの おさらを 正しい じゅんばんに タップ！ 文が できると 点が 入るよ。',
 start(api){
@@ -150,7 +164,7 @@ start(api){
   const sx=p=>{const l=len[p.lane],v=p.lane?off:-off;return(((p.x+v)%l)+l)%l-60};
   setQ();
   return{
-    update(dt){if(doneT>0){doneT-=dt;if(doneT<=0)setQ();return}off+=(40+api.el*.3)*dt;plates.forEach(p=>p.shake=Math.max(0,p.shake-dt))},
+    update(dt){if(doneT>0){doneT-=dt;if(doneT<=0)setQ();return}off+=(api.relax?20:40+api.el*.3)*dt;plates.forEach(p=>p.shake=Math.max(0,p.shake-dt))},
     tap(x,y){if(doneT>0)return;
       for(const p of plates){if(p.taken)continue;const px=sx(p);if(x>px-4&&x<px+p.pw+4&&Math.abs(y-LY[p.lane])<32){
         if(p.w===q.words[next]){p.taken=true;built.push(p.w);next++;api.sfx.pop();
@@ -172,7 +186,7 @@ start(api){
 }});
 
 /* 5 ピザトッピング（リスニング：聞いた単語のつづり） */
-EK.register({id:'pizza',no:5,art:'i_pizza',time:70,stars:[60,120,190],modes:['solo','cpu','2p'],twoP:'turn',
+EK.register({id:'pizza',no:5,art:'i_pizza',time:70,rounds:12,rp:11,stars:[60,120,190],modes:['solo','cpu','2p'],twoP:'turn',
 skill:'リスニング：聞いた ことばの つづり',
 how:'えいごの たんごが 聞こえるよ。その つづりが 書いてある トッピングを タップして ピザに のせよう。4つ のせると ピザが やき上がって ボーナス！ カードを タップすると もういちど 聞けるよ。',
 start(api){

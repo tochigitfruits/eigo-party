@@ -41,7 +41,7 @@ function moveText(S,m,n){const T=S.b[m.f].toUpperCase();let s;if(T==='K'&&Math.a
   if(inCheck(n))s+=legal(n).length?'. Check!':'. Checkmate!';return s}
 EK.chessEngine={INIT,legal,apply,inCheck,bestMove,gen};
 
-EK.register({id:'chess',no:8,art:'i_chess',time:0,hud:false,stars:[50,150,300],modes:['cpu','2p'],twoP:'same',ownRival:true,
+EK.register({id:'chess',no:8,art:'i_chess',time:0,ownEnd:true,hud:false,stars:[50,150,300],modes:['cpu','2p'],twoP:'same',ownRival:true,
 skill:'チェスの えいご・たんご クイズ',
 how:'ふつうの チェスだよ。こまを タップして、行き先を タップ。うごかすたびに えいごで よみ上げるよ（Knight to f3 など）。「ヒント」と「まった」は たんごクイズに 正かいすると つかえる！',
 start(api){

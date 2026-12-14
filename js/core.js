@@ -33,11 +33,13 @@ async function enableTilt(){try{if(typeof DeviceOrientationEvent==='undefined')r
 
 /* ---- 出題 ---- */
 const recent=[];
-function weighted(arr){let tot=0;const ws=arr.map(it=>{const lv=save.m[it.key],w=(lv===undefined?3:[2.6,1.6,.7,.2][lv])+1.5*Math.min(save.miss[it.key]||0,3);tot+=w;return w});for(let n=0;n<6;n++){let r=Math.random()*tot,pick=arr[arr.length-1];for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0){pick=arr[i];break}}if(recent.indexOf(pick.key)<0||n===5){recent.push(pick.key);if(recent.length>8)recent.shift();return pick}}}
-function lv(){const r=Math.random();return save.course===4?(r<.4?5:4):(r<.1?5:r<.4?4:3)}
+function gentle(arr){const seen=[],un=[];let learning=0;for(const it of arr){const m=save.m[it.key];if(m===undefined)un.push(it);else{seen.push(it);if(m<2)learning++}}let k=learning>=8?0:Math.min(3,8-learning);if(seen.length+k<4)k=4-seen.length;return seen.concat(un.slice(0,k))}
+function weighted(arr){arr=gentle(arr);let tot=0;const ws=arr.map(it=>{const lv=save.m[it.key],w=(lv===undefined?3:[2.6,1.6,.7,.2][lv])+1.5*Math.min(save.miss[it.key]||0,3);tot+=w;return w});for(let n=0;n<6;n++){let r=Math.random()*tot,pick=arr[arr.length-1];for(let i=0;i<arr.length;i++){r-=ws[i];if(r<=0){pick=arr[i];break}}if(recent.indexOf(pick.key)<0||n===5){recent.push(pick.key);if(recent.length>8)recent.shift();return pick}}}
+const frac=l=>{const a=D.words[l];return a.filter(w=>(save.m[w.key]||0)>=2).length/a.length};
+function lv(){const r=Math.random();if(save.course===4){return r<clamp(.12+frac(5)*1.3,.12,.78)?4:5}const p=clamp(.15+frac(4)*1.3,.15,.75);return r<p?3:r<p+.06?5:4}
 EK.pickW=weighted;
 const Q={
-  word(){return weighted(D.words[lv()])},
+  word(){const w=weighted(D.words[lv()]);if(cur&&!cur.ending&&w.lv===save.course&&save.m[w.key]===undefined){save.m[w.key]=0;cur.intro={item:w,t:0}}return w},
   choices(item,n){const pool=shuffle(D.words[item.lv].filter(w=>w.ja!==item.ja)).slice(0,n-1);pool.push(item);return shuffle(pool)},
   grammar(){const q=weighted(D.gram[lv()]);return Object.assign({},q,{opts:shuffle(q.opts)})},
   order(){return weighted(D.order[lv()])},
@@ -49,7 +51,7 @@ function show(id){['hub','pre','play','result'].forEach(s=>{$(s).hidden=s!==id})
 let newly=[];
 function renderHub(){
   const ts=totalStars();$('stars').textContent=ts;
-  $('c4').setAttribute('aria-pressed',save.course===4);$('c3').setAttribute('aria-pressed',save.course===3);
+  $('c4').textContent='4級コース（ゆっくり）';$('c4').setAttribute('aria-pressed',save.course===4);$('c3').setAttribute('aria-pressed',save.course===3);
   $('snd').textContent=save.sound?'おと ON':'おと OFF';
   const nx=D.roadmap.find(r=>need(r.no)>ts);
   $('next').textContent=nx?'つぎの ゲームまで あと ★'+(need(nx.no)-ts)+'こ':'ぜんぶの ゲームが ひらいたよ！';
@@ -108,7 +110,7 @@ const MODE={solo:'ひとりで スコアアタック',cpu:'コンピューター
 function showPre(def){
   const el=$('pre');const pm=party?(def.modes.indexOf('cpu')>=0?'cpu':'solo'):null;
   el.innerHTML='<div class="panel">'+(party?'<p style="text-align:center;margin:0"><span class="tag">パーティー '+(party.i+1)+' / '+party.list.length+' ゲーム目</span></p>':'')+'<h2>'+esc(def.title)+'</h2><div class="hero"><canvas width="360" height="360" aria-hidden="true"></canvas></div>'+
-   '<p style="text-align:center;margin:0"><span class="tag">'+esc(def.skill)+'</span></p>'+
+   '<p style="text-align:center;margin:0"><span class="tag">'+esc(def.skill)+'</span></p>'+(save.course===4?'<p class="note" style="text-align:center">4級コース：じかんせいげん なし。ゆっくり 考えて だいじょうぶ！</p>':'')+
    '<div class="card"><p style="margin:0">'+esc(def.how)+'</p></div>'+
    (def.tilt?'<div class="card row"><span class="l">そうさ</span><div class="seg"><button type="button" id="t0">タッチ</button><button type="button" id="t1">かたむけ</button></div><p class="note" id="tnote"></p></div>':'')+
    (def.modes.indexOf('cpu')>=0?'<div class="card row"><span class="l">あいての つよさ</span><div class="seg" id="cpus"><button type="button">よわい</button><button type="button">ふつう</button><button type="button">つよい</button></div></div>':'')+
@@ -132,33 +134,39 @@ window.addEventListener('resize',fit);
 function txt(q,s,x,y,size,col,align,bold){q.font=(bold===false?'':'bold ')+size+'px '+FONT;q.fillStyle=col||'#22263a';q.textAlign=align||'left';q.textBaseline='middle';q.fillText(s,x,y)}
 function wrap(q,s,x,y,maxW,lh,size,col,align,bold){q.font=(bold===false?'':'bold ')+size+'px '+FONT;const sp=s.indexOf(' ')>=0,parts=sp?s.split(' '):[...s],lines=[];let line='';parts.forEach(p=>{const t=line?(sp?line+' '+p:line+p):p;if(q.measureText(t).width>maxW&&line){lines.push(line);line=p}else line=t});lines.push(line);const y0=y-(lines.length-1)*lh/2;lines.forEach((l,i)=>txt(q,l,x,y0+i*lh,size,col,align,bold));return lines.length}
 const api={W,H,HUD,A,Q,D,sfx,say,sayAll,txt,wrap,rand,clamp,shuffle,
-  get mode(){return cur.mode},get time(){return cur.time},get el(){return cur.el},get score(){return cur.score},get cpu(){return save.cpu},get course(){return save.course},get soundOn(){return save.sound},
+  get mode(){return cur.mode},get time(){return cur.time},get el(){return cur.el},get score(){return cur.score},get cpu(){return save.cpu},get course(){return save.course},get soundOn(){return save.sound},get relax(){return cur.relax},
   add(n){cur.score=Math.max(0,cur.score+n)},
   float(x,y,t,c,size){x=clamp(x,Math.min(180,String(t).length*(size||18)*.5+6),Math.max(180,W-String(t).length*(size||18)*.5-6));cur.floats.push({x,y,t,c:c||'#fff',size:size||18,life:1.1})},
-  right(item,x,y,pts){sfx.ok();if(pts){api.add(pts);api.float(x,y,'+'+pts,'#ffe14a',22)}cur.okN++;if(item&&item.key)save.m[item.key]=Math.min(3,(save.m[item.key]||0)+1);if(item&&item.key&&save.miss[item.key]){save.miss[item.key]--;if(save.miss[item.key]<=0)delete save.miss[item.key]}},
-  wrong(item,x,y){sfx.ng();shakeT=.3;cur.ngN++;if(x!=null)api.float(x,y,'×','#ff5a4a',30);if(item){cur.missed.set(item.key||item.en,item);if(item.key){save.miss[item.key]=(save.miss[item.key]||0)+1;save.m[item.key]=0}}},
+  right(item,x,y,pts){sfx.ok();if(pts){api.add(pts);api.float(x,y,'+'+pts,'#ffe14a',22)}cur.okN++;if(item&&item.key){const m=save.m[item.key];save.m[item.key]=(m===undefined&&item.lv>save.course)?2:Math.min(3,(m||0)+1)}roundDone();if(item&&item.key&&save.miss[item.key]){save.miss[item.key]--;if(save.miss[item.key]<=0)delete save.miss[item.key]}},
+  wrong(item,x,y){sfx.ng();shakeT=.3;cur.ngN++;if(x!=null)api.float(x,y,'×','#ff5a4a',30);if(item){cur.missed.set(item.key||item.en,item);if(item.key){save.miss[item.key]=(save.miss[item.key]||0)+1;save.m[item.key]=0}}if(cur.def.roundOn!=='right')roundDone()},
   shake(){shakeT=.3},
   tilt(){return save.tilt&&tilt.on?tilt:null},
   finish(res){endRun(res||{})}
 };
+function roundDone(){const c=cur;if(!c.rounds||c.ending)return;c.done++;if(c.done>=c.rounds){c.ending=true;setTimeout(()=>{if(cur===c&&!c.over)endRun((c.game.end&&c.game.end())||{})},1500)}}
 function startGame(def,mode){fit();show('play');playRun(def,mode,0,[])}
 function playRun(def,mode,pi,scores){
   tilt.b0=null;
-  cur={def,mode,pi,scores,score:0,time:def.time||0,el:0,missed:new Map(),floats:[],okN:0,ngN:0,over:false,stop:false,pre:1.6,rival:0,rivalT:0};
-  if(mode==='cpu'&&!def.ownRival)cur.rivalT=def.stars[1]*[.55,.85,1.15][save.cpu]*(.9+Math.random()*.2);
+  const relax=save.course===4;
+  cur={def,mode,pi,scores,relax,rounds:relax&&!def.ownEnd&&def.time?(def.rounds||10):0,done:0,ending:false,intro:null,score:0,time:relax?0:(def.time||0),el:0,missed:new Map(),floats:[],okN:0,ngN:0,over:false,stop:false,pre:1.6,rival:0,rivalT:0};
+  if(mode==='cpu'&&!def.ownRival)cur.rivalT=(relax?cur.rounds*(def.rp||13)*[.45,.65,.85][save.cpu]:def.stars[1]*[.55,.85,1.15][save.cpu])*(.9+Math.random()*.2);
   cur.game=def.start(api);last=0;requestAnimationFrame(frame);
 }
 function frame(ts){
   const c=cur;if(!c||c.stop)return;const dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;
   if(c.pre>0){const b=Math.ceil(c.pre/.53);c.pre-=dt;if(Math.ceil(c.pre/.53)!==b)c.pre>0?sfx.tick():sfx.go()}
+  else if(c.intro){c.intro.t+=dt}
   else if(!c.over){c.el+=dt;c.game.update(dt);
-    if(!c.over&&c.def.time){c.time-=dt;if(c.rivalT)c.rival=Math.floor(c.rivalT*Math.min(1,c.el/c.def.time)/5)*5;if(c.time<=0){c.time=0;endRun((c.game.end&&c.game.end())||{})}}}
+    if(c.relax&&c.rivalT)c.rival=Math.floor(c.rivalT*Math.min(1,c.done/c.rounds)/5)*5;
+    if(!c.over&&c.def.time&&!c.relax){c.time-=dt;if(c.rivalT)c.rival=Math.floor(c.rivalT*Math.min(1,c.el/c.def.time)/5)*5;if(c.time<=0){c.time=0;endRun((c.game.end&&c.game.end())||{})}}}
   if(c.stop)return;
   g.setTransform(sc,0,0,sc,0,0);g.clearRect(0,0,W,H);g.save();
   if(shakeT>0){shakeT-=dt;g.translate((Math.random()-.5)*8,(Math.random()-.5)*8)}
   c.game.draw(g);g.restore();
   c.floats=c.floats.filter(f=>(f.life-=dt)>0);c.floats.forEach(f=>{g.globalAlpha=Math.min(1,f.life*2);g.lineWidth=4;g.strokeStyle='rgba(20,24,40,.85)';g.font='bold '+f.size+'px '+FONT;g.textAlign='center';g.textBaseline='middle';const y=f.y-(1.1-f.life)*34;g.strokeText(f.t,f.x,y);g.fillStyle=f.c;g.fillText(f.t,f.x,y);g.globalAlpha=1});
   if(c.def.hud!==false)drawHUD();
+  if(c.intro&&c.pre<=0&&!c.over){const it=c.intro.item;g.fillStyle='rgba(16,19,28,.72)';g.fillRect(0,0,W,H);g.fillStyle='#fffdf6';A.rr(g,24,190,312,250,24);g.fill();g.strokeStyle='#ffb300';g.lineWidth=6;g.stroke();g.fillStyle='#ff4d3d';A.rr(g,84,172,192,38,19);g.fill();txt(g,'あたらしい ことば',180,192,17,'#fff','center');
+    let z=40;g.font='bold '+z+'px '+FONT;while(z>18&&g.measureText(it.en).width>280){z-=2;g.font='bold '+z+'px '+FONT}txt(g,it.en,180,268,z,'#1d2340','center');wrap(g,it.ja,180,336,280,26,22,'#0f8a55','center');txt(g,'こえに 出して 言ってみよう',180,392,13,'#5a6072','center');if(c.intro.t>.35)txt(g,'タップで すすむ',180,418,15,'#d9361e','center')}
   if(c.pre>0){g.fillStyle='rgba(16,19,28,.55)';g.fillRect(0,0,W,H);const n=Math.ceil(c.pre/.53);txt(g,n>0?String(n):'GO!',W/2,H/2-10,96,'#fff','center');if(c.mode==='2p'&&c.def.twoP==='turn')txt(g,(c.pi+1)+'P の ばん',W/2,H/2+70,26,'#ffe14a','center')}
   else if(c.over){g.fillStyle='rgba(16,19,28,.45)';g.fillRect(0,0,W,H);txt(g,c.def.time?'TIME UP!':'FINISH!',W/2,H/2,46,'#fff','center')}
   requestAnimationFrame(frame);
@@ -166,7 +174,8 @@ function frame(ts){
 function drawHUD(){
   const c=cur;g.fillStyle='#1f2a44';g.fillRect(0,0,W,HUD);
   txt(g,'SCORE',10,13,10,'#a9b8d8');txt(g,String(c.score),10,31,21,'#fff');
-  if(c.def.time){const x=96,w=132;g.fillStyle='#0e1526';A.rr(g,x,16,w,14,7);g.fill();const p=clamp(c.time/c.def.time,0,1);if(p>0){g.fillStyle=c.time<10?'#ff5a4a':'#4ade80';A.rr(g,x,16,Math.max(14,w*p),14,7);g.fill()}txt(g,Math.ceil(c.time)+'',x+w/2,23.5,11,'#fff','center')}
+  if(c.rounds){txt(g,'あと '+Math.max(0,c.rounds-c.done)+' もん',162,24,17,'#7dffb0','center')}
+  else if(c.def.time&&!c.relax){const x=96,w=132;g.fillStyle='#0e1526';A.rr(g,x,16,w,14,7);g.fill();const p=clamp(c.time/c.def.time,0,1);if(p>0){g.fillStyle=c.time<10?'#ff5a4a':'#4ade80';A.rr(g,x,16,Math.max(14,w*p),14,7);g.fill()}txt(g,Math.ceil(c.time)+'',x+w/2,23.5,11,'#fff','center')}
   if(c.rivalT){txt(g,'CPU',240,13,10,'#a9b8d8');txt(g,String(c.rival),240,31,21,'#ffd24a')}
   else if(c.mode==='2p'&&c.def.twoP==='turn'){txt(g,(c.pi+1)+'P',240,24,22,'#ffd24a')}
 }
@@ -186,7 +195,8 @@ function showResult(c){
   if(c.mode==='2p'){const s=res.scores||[c.scores[0],c.score];best=Math.max(s[0],s[1]);title=res.title||(s[0]===s[1]?'ひきわけ！':(s[0]>s[1]?'1P':'2P')+' の かち！');sub='1P '+s[0]+'　－　2P '+s[1];win=true}
   else if(c.mode==='cpu'||def.ownRival){win=res.win!=null?res.win:c.score>=c.rival;title=res.title||(win?'やったね！ かち！':'ざんねん… まけ');sub=res.sub||(c.rivalT?'きみ '+c.score+'　－　CPU '+c.rival:'スコア '+c.score)}
   else{title=res.title||'おつかれさま！';sub=res.sub||'スコア '+c.score}
-  const stars=def.stars.filter(t=>best>=t).length,isBest=best>(save.best[def.id]||0);
+  const tot=c.okN+c.ngN,acc=tot?c.okN/tot:0,accStars=c.relax&&def.id!=='chess';
+  const stars=accStars?(tot>=3?(acc>=.9?3:acc>=.7?2:acc>=.5?1:0):0):def.stars.filter(t=>best>=t).length,isBest=best>(save.best[def.id]||0);
   save.stars[def.id]=Math.max(save.stars[def.id]||0,stars);save.best[def.id]=Math.max(save.best[def.id]||0,best);persist();
   const after=D.roadmap.filter(r=>need(r.no)<=totalStars()).map(r=>r.no);newly=after.filter(n=>before.indexOf(n)<0);
   const fresh=newly.filter(n=>EK.games[n]).map(n=>EK.games[n].title);
@@ -194,7 +204,7 @@ function showResult(c){
   const missed=[...c.missed.values()];
   const el=$('result');
   el.innerHTML='<div class="panel"><h2>'+esc(title)+'</h2><div class="bigstars" aria-label="星'+stars+'こ">'+'★'.repeat(stars)+'<span class="off">'+'★'.repeat(3-stars)+'</span></div><p class="score">'+esc(sub)+(isBest&&c.mode!=='2p'?'　<span class="tag">じこベスト！</span>':'')+'</p>'+
-    '<p class="note" style="text-align:center">せいかい '+c.okN+'　まちがい '+c.ngN+'　／　★の めやす：'+def.stars.join('・')+'てん</p>'+
+    '<p class="note" style="text-align:center">せいかい '+c.okN+'　まちがい '+c.ngN+'　／　★の めやす：'+(accStars?'正かい 5わり・7わり・9わり':def.stars.join('・')+'てん')+'</p>'+
     (fresh.length?'<div class="card"><p class="lead">あたらしい ゲーム：'+esc(fresh.join('、'))+'</p></div>':'')+
     (missed.length?'<div class="card"><p style="margin:0 0 8px;font-weight:700">もういちど おぼえよう</p><ul class="miss">'+missed.map((m,i)=>'<li><span><span class="en">'+esc(m.en)+'</span><br><span class="ja">'+esc(m.ja)+'</span></span><button type="button" data-i="'+i+'">きく</button></li>').join('')+'</ul></div>':'<div class="card"><p class="lead">まちがい なし！ すごい！</p></div>')+
     (party?'<p class="coinbig">コイン +'+(stars*10+(win?10:0)+5)+'</p><button type="button" class="btn" id="pnext">'+(party.i+1<party.list.length?'つぎの ゲームへ':'けっか はっぴょう')+'</button>':'<button type="button" class="btn" id="again">もういちど</button><button type="button" class="btn plain" id="home">ホームへ</button>')+'</div>';
@@ -205,8 +215,8 @@ function showResult(c){
 }
 /* ---- 入力 ---- */
 function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
-const live=()=>cur&&!cur.over&&cur.pre<=0;
-cv.addEventListener('pointerdown',e=>{e.preventDefault();if(ac&&ac.state==='suspended')ac.resume();if(!live())return;const p=pos(e);cur.game.tap&&cur.game.tap(p[0],p[1],e.pointerId)});
+const live=()=>cur&&!cur.over&&cur.pre<=0&&!cur.ending&&!cur.intro;
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(ac&&ac.state==='suspended')ac.resume();if(cur&&cur.intro&&cur.pre<=0){if(cur.intro.t>.35){const it=cur.intro.item;cur.intro=null;say(it.en)}return}if(!live())return;const p=pos(e);cur.game.tap&&cur.game.tap(p[0],p[1],e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(!live()||(e.pointerType==='mouse'&&!e.buttons))return;const p=pos(e);cur.game.drag&&cur.game.drag(p[0],p[1],e.pointerId)});
 ['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>{if(!live())return;const p=pos(e);cur.game.up&&cur.game.up(p[0],p[1],e.pointerId)}));
 cv.addEventListener('contextmenu',e=>e.preventDefault());
